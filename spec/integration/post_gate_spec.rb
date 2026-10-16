@@ -100,6 +100,39 @@ RSpec.describe "Spamtroll public post moderation" do
     expect { perform }.to change(Post, :count).by(1)
   end
 
+  it "queues oversized content for review instead of publishing it unscanned" do
+    SiteSetting.max_post_length = 100_000
+    padded = (1..1200).map { |i| "Ordinary public discussion sentence number #{i} for padding. " }.join
+    expect(padded.bytesize).to be > DiscourseSpamtroll::Client::MAX_CONTENT_BYTES
+    result = nil
+    expect { result = perform(user, args.merge(raw: padded)) }
+      .to change(ReviewableQueuedPost, :count).by(1).and change(Post, :count).by(0)
+    expect(result.action).to eq(:enqueued)
+    expect(result.reviewable.reviewable_scores.first.reason).to eq("spamtroll_spam")
+    expect(a_request(:post, endpoint)).not_to have_been_made
+  end
+
+  it "publishes when gate eligibility hits an unexpected database error" do
+    messages = []
+    Rails.logger.stubs(:warn).with { |message| messages << message; true }
+    Topic.stubs(:find_by).raises(RuntimeError.new("db down")).then.returns(topic)
+    result = nil
+    expect { result = perform }
+      .to change(Post, :count).by(1).and change(ReviewableQueuedPost, :count).by(0)
+    expect(result).to be_success
+    expect(messages.join).to include("RuntimeError")
+    expect(messages.join).not_to include(raw)
+  end
+
+  it "records the scan score alongside the verdict" do
+    messages = []
+    Rails.logger.stubs(:debug).with { |message| messages << message; true }
+    verdict("blocked")
+    perform
+    expect(messages.join).to include("blocked")
+    expect(messages.join).to include("95")
+  end
+
   it "preserves native approval requirements and their reason without scanning" do
     SiteSetting.approve_post_count = 10
     result = perform

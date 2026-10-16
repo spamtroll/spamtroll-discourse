@@ -76,7 +76,7 @@ restricted-category content are never submitted by this plugin.
 
 Requests have a five-second total deadline, smaller connection/read/write limits,
 no automatic retries and TLS certificate verification. Content over the API's
-64 KiB limit is skipped; it is not partially classified. Responses are bounded to
+64 KiB limit is queued for human review instead of being published; it is not partially classified. Responses are bounded to
 64 KiB and require the canonical successful envelope, known status and a finite numeric raw score. Raw scores are signed and additive;
 negative values and scores over 100 are valid. Moderation follows the API status,
 not a client-side percentage interpretation. Invalid responses, transport/TLS errors, timeout, authentication,
