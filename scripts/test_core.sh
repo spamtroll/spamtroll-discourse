@@ -10,10 +10,12 @@ cd "$core"
 git config --global --add safe.directory "$core"
 export RAILS_ENV=test PGUSER=discourse PGPASSWORD=discourse LOAD_PLUGINS=1
 export RUBYOPT="${RUBYOPT:-} -W0"
-redis-server /etc/redis/redis.conf --daemonize yes --logfile ""
+redis-cli ping 2>/dev/null | grep -q PONG || redis-server /etc/redis/redis.conf --daemonize yes --logfile ""
 install -d -o postgres -g postgres /var/run/postgresql
 sudo -E -u postgres script/start_test_db.rb
-sudo -u postgres psql -c "CREATE ROLE discourse LOGIN SUPERUSER PASSWORD 'discourse';"
+if ! sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='discourse'" | grep -q 1; then
+  sudo -u postgres psql -c "CREATE ROLE discourse LOGIN SUPERUSER PASSWORD 'discourse';"
+fi
 if [[ ! -e plugins/spamtroll-discourse ]]; then
   ln -s "$plugin" plugins/spamtroll-discourse
 fi

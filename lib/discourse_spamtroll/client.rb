@@ -7,6 +7,9 @@ require "timeout"
 
 module DiscourseSpamtroll
   class Client
+    # Single source of truth for the plugin version: plugin.rb's
+    # `# version:` header must match (pinned by spec/lib/version_spec.rb).
+    VERSION = "1.0.1"
     ENDPOINT = URI("https://api.spamtroll.io/api/v1/scan/check")
     MAX_CONTENT_BYTES = 64 * 1024
     MAX_RESPONSE_BYTES = 64 * 1024
@@ -21,7 +24,7 @@ module DiscourseSpamtroll
       request["Content-Type"] = "application/json"
       request["Accept"] = "application/json"
       request["X-API-Key"] = api_key
-      request["User-Agent"] = "SpamtrollDiscourse/1.0.1"
+      request["User-Agent"] = "SpamtrollDiscourse/#{VERSION}"
       request.body = JSON.generate(payload)
       http = Net::HTTP.new(ENDPOINT.host, ENDPOINT.port, nil)
       http.use_ssl = true
