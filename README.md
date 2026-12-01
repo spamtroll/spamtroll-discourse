@@ -23,12 +23,24 @@ main; compatibility is evidence for the tested commits, not a guarantee for ever
 future release. A hosting environment that allows third-party server plugins is
 required, together with a Spamtroll account/platform API key.
 
-Use the standard Discourse plugin installation
-procedure in [the official guide](https://meta.discourse.org/t/install-a-plugin/19157),
-then rebuild the application. The repository URL is
-`https://github.com/spamtroll/spamtroll-discourse`.
-For a local development/test installation, place this checkout in Discourse's
-`plugins/spamtroll-discourse` directory or use the test harness below.
+Create a Discourse integration in the [Spamtroll setup wizard](https://spamtroll.io/dashboard/setup) and copy its platform API key.
+
+For a standard Docker deployment, append the Git command to the existing
+`hooks.after_code` plugin commands in `containers/app.yml`. Preserve the other
+plugins, follow their existing command prefix and use your container name.
+
+```yaml
+hooks:
+  after_code:
+    - exec:
+        cd: $home/plugins
+        cmd:
+          - git clone https://github.com/spamtroll/spamtroll-discourse.git
+```
+
+From `/var/discourse`, run `sudo ./launcher rebuild app` to apply the change.
+See the [official Discourse installation guide](https://meta.discourse.org/t/install-a-plugin/19157)
+for other layouts.
 
 In administrator site settings, enter `spamtroll_api_key` and enable
 `spamtroll_enabled`. The plugin defaults to disabled. Settings are server-only,
@@ -46,6 +58,13 @@ Staff/trusted users, private messages, restricted categories, imported/reviewed
 posts and explicit validation bypasses are skipped. Native approval policies keep
 their existing reasons. The plugin does not scan edits, registrations or historical
 posts, and does not delete posts, ban or silence users based on Spamtroll verdicts.
+
+## Verify the first scan
+
+Post a benign new topic or reply in an unrestricted category using a
+non-staff account at trust level 0 or 1. Confirm the first scan in the
+Spamtroll dashboard. When review is enabled, inspect held items in Discourse’s
+native review queue.
 
 ## Data and failure behavior
 
