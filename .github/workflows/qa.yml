@@ -9,12 +9,17 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    container: discourse/discourse_test:release
+    container: ${{ matrix.runtime }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        discourse_ref: [v2026.9.0, main]
+        include:
+          # Ruby 3.4 is required by this supported Discourse release.
+          - discourse_ref: v2026.9.0
+            runtime: discourse/discourse_test:release@sha256:b61cd82e98a270c9927b1fe56e35042bfa1c17f30b2b3517d044b406625b9e25
+          - discourse_ref: main
+            runtime: discourse/discourse_test:release
     steps:
       - uses: actions/checkout@v7
         with:
