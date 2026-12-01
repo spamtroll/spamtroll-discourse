@@ -11,6 +11,11 @@ and main commit 67bc74d0. The public [source repository](https://github.com/spam
 is available. Release/Meta publication evidence is recorded in `PUBLICATION.md`;
 do not assume a Meta announcement has been sent.
 
+## Scan limits
+
+See [Limits and quotas](https://spamtroll.io/faq#limits) for current scan allowances, reset times and
+request limits.
+
 ## Compatibility and installation
 
 Targets Discourse v2026.9.0 and later compatible releases. CI also tests current

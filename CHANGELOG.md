@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.0.2] - 2026-12-01
+
+- Refer to the [Spamtroll limits and quotas FAQ](https://spamtroll.io/faq#limits) for current scan allowances and reset times.
+
 ## 1.0.1 — 2026-10-04
 
 - Accept finite signed raw API scores; the backend uses an open-ended additive
