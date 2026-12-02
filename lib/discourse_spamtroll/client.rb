@@ -37,7 +37,10 @@ module DiscourseSpamtroll
       Timeout.timeout(TOTAL_TIMEOUT) do
         http.start do |connection|
           connection.request(request) do |response|
-            return unless response.code == "200"
+            unless response.code == "200"
+              log_skipped(response.code)
+              return
+            end
             return unless response["Content-Type"].to_s.downcase.start_with?("application/json")
             response.read_body do |chunk|
               return if body.bytesize + chunk.bytesize > MAX_RESPONSE_BYTES
@@ -59,5 +62,16 @@ module DiscourseSpamtroll
       Rails.logger.warn("Spamtroll scan unavailable (#{error.class.name})")
       nil
     end
+
+    # The body is never read or logged: only the status code says why content
+    # went through unscanned (fail-open), so moderators can see it in the logs.
+    def self.log_skipped(code)
+      if code == "402"
+        Rails.logger.warn("Spamtroll scan skipped: scan quota exhausted (HTTP 402); content is published unscanned")
+      else
+        Rails.logger.warn("Spamtroll scan unavailable (HTTP #{code.to_s[0, 3]})")
+      end
+    end
+    private_class_method :log_skipped
   end
 end

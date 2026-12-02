@@ -83,7 +83,10 @@ not a client-side percentage interpretation. Invalid responses, transport/TLS er
 quota and rate-limit errors all return to native posting/moderation.
 
 No API key, content, author identity, response body or remote error text is written
-to plugin logs. Transport/parser errors log only the exception class. Queued content
+to plugin logs. Transport/parser errors log only the exception class, and an HTTP error
+logs only its status code: when the scan quota is exhausted (HTTP 402) the log gets
+`Spamtroll scan skipped: scan quota exhausted (HTTP 402); content is published unscanned`
+for each affected post, so a spent quota is visible in `production.log`. Queued content
 uses Discourse's normal reviewable storage; the plugin stores no extra verdict text
 or credentials there. Availability/accuracy/service pricing are not guaranteed by
 the plugin's MIT license.

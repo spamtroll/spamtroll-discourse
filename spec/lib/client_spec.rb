@@ -48,6 +48,35 @@ RSpec.describe DiscourseSpamtroll::Client do
     end
   end
 
+  def logged_warnings
+    messages = []
+    Rails.logger.stubs(:warn).with { |message| messages << message; true }
+    yield
+    messages
+  end
+
+  it "logs a quota-exhausted trace for HTTP 402 without the key, content or body" do
+    stub_json({ success: false, error: { code: "QUOTA_EXCEEDED", message: key } }.to_json, status: 402)
+    messages = logged_warnings { expect(described_class.scan(payload, api_key: key)).to be_nil }
+    expect(messages.size).to eq(1)
+    expect(messages.first).to include("quota exhausted", "HTTP 402", "unscanned")
+    expect(messages.join).not_to include(key, payload[:content])
+  end
+
+  [401, 422, 429, 500, 503].each do |status|
+    it "logs the status for HTTP #{status} without the key, content or body" do
+      stub_json(response, status: status)
+      messages = logged_warnings { expect(described_class.scan(payload, api_key: key)).to be_nil }
+      expect(messages).to eq(["Spamtroll scan unavailable (HTTP #{status})"])
+    end
+  end
+
+  it "does not log a warning for a successful verdict" do
+    stub_json(response)
+    messages = logged_warnings { described_class.scan(payload, api_key: key) }
+    expect(messages).to be_empty
+  end
+
   ["not JSON", "[]", "null", '{"success":false}', '{"status":"blocked","spam_score":99}',
    '{"success":true,"data":null}', '{"success":true,"data":{"status":"future","spam_score":99}}',
    '{"success":true,"data":{"status":"blocked","spam_score":"99"}}',

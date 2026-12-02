@@ -10,6 +10,10 @@
 
 ### Fixed
 
+- A scan skipped because the API answered with an HTTP error now leaves a log line with
+  the status code only (never the key, content or response body). HTTP 402 logs
+  `Spamtroll scan skipped: scan quota exhausted`, so content published unscanned
+  after the quota is spent is no longer silent. Fail-open behavior is unchanged.
 - Unexpected errors inside the post gate (database or guardian outages) fall
   through to native posting/moderation instead of breaking post creation.
 - The User-Agent is derived from a single `Client::VERSION` constant, pinned to
