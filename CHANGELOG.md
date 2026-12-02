@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- Content over the API's 64 KiB limit is now queued for human review instead of
+  being published unscanned, so padding a post past the limit can no longer
+  bypass moderation.
+
+### Fixed
+
+- Unexpected errors inside the post gate (database or guardian outages) fall
+  through to native posting/moderation instead of breaking post creation.
+- The User-Agent is derived from a single `Client::VERSION` constant, pinned to
+  the `plugin.rb` version header by `spec/lib/version_spec.rb`. The test harness
+  is safe to rerun.
+
 ## [1.0.2] - 2026-12-01
 
 - Refer to the [Spamtroll limits and quotas FAQ](https://spamtroll.io/faq#limits) for current scan allowances and reset times.

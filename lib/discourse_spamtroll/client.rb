@@ -9,7 +9,7 @@ module DiscourseSpamtroll
   class Client
     # Single source of truth for the plugin version: plugin.rb's
     # `# version:` header must match (pinned by spec/lib/version_spec.rb).
-    VERSION = "1.0.1"
+    VERSION = "1.0.2"
     ENDPOINT = URI("https://api.spamtroll.io/api/v1/scan/check")
     MAX_CONTENT_BYTES = 64 * 1024
     MAX_RESPONSE_BYTES = 64 * 1024
