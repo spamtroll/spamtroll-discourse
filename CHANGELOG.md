@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `spamtroll_send_author_ip` now defaults to true, so scans send the author's IP
+  address to the Spamtroll API. The current request IP is preferred, with the
+  author's last known IP as fallback; blank values and API, import and system-user
+  addresses are omitted. Existing installations keep any already saved value,
+  including `false`; set `spamtroll_send_author_ip` to false to opt out. README
+  and the setting description explain what is sent and how to disable it.
+
 ### Security
 
 - Content over the API's 64 KiB limit is now queued for human review instead of

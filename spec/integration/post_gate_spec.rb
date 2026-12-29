@@ -14,7 +14,6 @@ RSpec.describe "Spamtroll public post moderation" do
     SiteSetting.spamtroll_max_trust_level = 1
     SiteSetting.spamtroll_review_suspicious = false
     SiteSetting.spamtroll_send_author_email = false
-    SiteSetting.spamtroll_send_author_ip = false
     SiteSetting.approve_post_count = 0
     SiteSetting.auto_silence_fast_typers_on_first_post = false
   end
@@ -141,13 +140,72 @@ RSpec.describe "Spamtroll public post moderation" do
     expect(a_request(:post, endpoint)).not_to have_been_made
   end
 
-  it "sends only public content/source by default" do
+  it "sends public content, source and the author's IP by default" do
+    expect(SiteSetting.spamtroll_send_author_ip).to eq(true)
+    user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
-      JSON.parse(req.body) == { "content" => raw, "source" => "comment" }
+      JSON.parse(req.body) == {
+        "content" => raw,
+        "source" => "comment",
+        "ip_address" => "198.51.100.7",
+      }
     end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
                   headers: { "Content-Type" => "application/json" })
     perform
     expect(request).to have_been_requested.once
+  end
+
+  it "prefers the current request IP over the author's last known IP" do
+    user.update!(ip_address: "198.51.100.7")
+    request = stub_request(:post, endpoint).with do |req|
+      JSON.parse(req.body)["ip_address"] == "203.0.113.9"
+    end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
+                  headers: { "Content-Type" => "application/json" })
+    perform(user, args.merge(ip_address: "203.0.113.9"))
+    expect(request).to have_been_requested.once
+  end
+
+  it "omits the IP field instead of sending an empty string" do
+    user.update!(ip_address: nil)
+    request = stub_request(:post, endpoint).with do |req|
+      data = JSON.parse(req.body)
+      data["content"] == raw && !data.key?("ip_address")
+    end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
+                  headers: { "Content-Type" => "application/json" })
+    perform(user, args.merge(ip_address: "  "))
+    expect(request).to have_been_requested.once
+  end
+
+  it "does not send an IP for API requests" do
+    user.update!(ip_address: "198.51.100.7")
+    request = stub_request(:post, endpoint).with do |req|
+      data = JSON.parse(req.body)
+      data["content"] == raw && !data.key?("ip_address")
+    end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
+                  headers: { "Content-Type" => "application/json" })
+    perform(user, args.merge(ip_address: "203.0.113.9", first_post_checks: false, advance_draft: false))
+    expect(request).to have_been_requested.once
+  end
+
+  it "does not send an IP for imports or the system user" do
+    user.update!(ip_address: "198.51.100.7")
+    imported = NewPostManager.new(user, args.merge(import_mode: true, ip_address: "203.0.113.9"))
+    expect(DiscourseSpamtroll::PostGate.author_ip(imported)).to be_nil
+    system = NewPostManager.new(Discourse.system_user, args.merge(ip_address: "203.0.113.9"))
+    expect(DiscourseSpamtroll::PostGate.author_ip(system)).to be_nil
+  end
+
+  it "omits author IP when the setting is disabled" do
+    SiteSetting.spamtroll_send_author_ip = false
+    user.update!(ip_address: "198.51.100.7")
+    request = stub_request(:post, endpoint).with do |req|
+      data = JSON.parse(req.body)
+      data["content"] == raw && data["source"] == "comment" && !data.key?("ip_address")
+    end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
+                  headers: { "Content-Type" => "application/json" })
+    perform(user, args.merge(ip_address: "203.0.113.9"))
+    expect(request).to have_been_requested.once
+    expect(SiteSetting.spamtroll_send_author_ip).to eq(false)
   end
 
   it "keeps the API key out of browser-visible site settings" do
@@ -156,9 +214,8 @@ RSpec.describe "Spamtroll public post moderation" do
     expect(SiteSetting.client_settings_json).not_to include("only-for-offline-tests")
   end
 
-  it "includes author metadata only when explicitly configured" do
+  it "includes the author's email only when enabled" do
     SiteSetting.spamtroll_send_author_email = true
-    SiteSetting.spamtroll_send_author_ip = true
     user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
       data = JSON.parse(req.body)

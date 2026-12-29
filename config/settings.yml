@@ -13,4 +13,4 @@ plugins:
   spamtroll_send_author_email:
     default: false
   spamtroll_send_author_ip:
-    default: false
+    default: true
