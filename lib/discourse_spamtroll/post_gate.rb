@@ -22,7 +22,10 @@ module DiscourseSpamtroll
 
       payload = { content: content, source: "comment" }
       payload[:email] = manager.user.email if SiteSetting.spamtroll_send_author_email
-      payload[:ip_address] = manager.user.ip_address.to_s if SiteSetting.spamtroll_send_author_ip
+      if SiteSetting.spamtroll_send_author_ip
+        ip_address = author_ip(manager)
+        payload[:ip_address] = ip_address if ip_address
+      end
       verdict = Client.scan(payload, api_key: SiteSetting.spamtroll_api_key)
       return unless verdict
       Rails.logger.debug("Spamtroll scan verdict=#{verdict[:status]} score=#{verdict[:score]}")
@@ -59,5 +62,31 @@ module DiscourseSpamtroll
 
       true
     end
+
+    # PostsController#create_params puts the current request IP into the
+    # NewPostManager args. Only that address is sent; requests without one
+    # (email replies, MCP, other internal paths) omit the field instead of
+    # falling back to a stored address. Imports, API calls (marked by
+    # PostsController with first_post_checks/advance_draft false), the system
+    # user and admin impersonation (User#is_impersonating is set by
+    # UserAuthToken#impersonated_user) can carry a server or another user's
+    # address, so they omit it too. Blank addresses are never sent.
+    def self.author_ip(manager)
+      args = manager.args
+      return if args[:import_mode] || api_request?(args)
+
+      user = manager.user
+      return if user.nil? || user.is_system_user? || user.is_impersonating
+
+      address = args[:ip_address].to_s.strip
+      return nil if address.empty?
+
+      address
+    end
+
+    def self.api_request?(args)
+      args[:first_post_checks] == false || args[:advance_draft] == false
+    end
+    private_class_method :api_request?
   end
 end

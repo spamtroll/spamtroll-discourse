@@ -44,7 +44,9 @@ for other layouts.
 
 In administrator site settings, enter `spamtroll_api_key` and enable
 `spamtroll_enabled`. The plugin defaults to disabled. Settings are server-only,
-and the key is marked secret. Scan requests use the fixed HTTPS Spamtroll endpoint
+and the key is marked secret. Scans send the author's IP address to the Spamtroll
+API by default; set `spamtroll_send_author_ip` to false to disable it (see below).
+Scan requests use the fixed HTTPS Spamtroll endpoint
 and the `X-API-Key` header; redirects are not followed.
 
 | Setting | Default | Behavior |
@@ -52,7 +54,12 @@ and the `X-API-Key` header; redirects are not followed.
 | `spamtroll_max_trust_level` | 1 | Scan users at trust levels 0–1; staff always skipped. |
 | `spamtroll_review_suspicious` | false | Also queue suspicious verdicts when enabled. |
 | `spamtroll_send_author_email` | false | Include the author's email when enabled. |
-| `spamtroll_send_author_ip` | false | Include the last known author IP, which may differ from the current request IP. |
+| `spamtroll_send_author_ip` | true | Send the current request IP to the Spamtroll API. Requests without one (email replies, MCP, other internal paths) and API, import, system and impersonated requests omit the IP. Set to false to stop sending author IP. |
+
+Forums that never saved `spamtroll_send_author_ip` will start sending the author's
+IP address to the Spamtroll API after upgrading; check your privacy notice or
+disable the setting. Upgrades keep any already saved setting value, including a
+saved `false`.
 
 Staff/trusted users, private messages, restricted categories, imported/reviewed
 posts and explicit validation bypasses are skipped. Native approval policies keep
@@ -68,11 +75,17 @@ native review queue.
 
 ## Data and failure behavior
 
-The default request sends public title/body content and source `comment` to the
-hosted service. Author email/IP are optional and disabled by default; consider
-these fields when updating the forum's privacy notice. The API sees the forum
-server's connection IP even when author IP is omitted. Private messages and
-restricted-category content are never submitted by this plugin.
+The default request sends public title/body content, source `comment` and the
+author's IP address to the hosted service. Only the current request IP from the
+post request is sent; requests without one (for example email replies, MCP or
+other internal paths) and API, import, system and impersonated requests omit the
+field, and blank values are never sent. Author email is optional and disabled
+by default. Forums that never saved `spamtroll_send_author_ip` will start
+sending author IP after upgrading — check your privacy notice or disable the
+setting (existing installations keep any saved value, including `false`).
+Consider these fields when updating the forum's privacy notice. The API sees
+the forum server's connection IP even when author IP is omitted. Private
+messages and restricted-category content are never submitted by this plugin.
 
 Requests have a five-second total deadline, smaller connection/read/write limits,
 no automatic retries and TLS certificate verification. Content over the API's
