@@ -5,11 +5,13 @@
 ### Changed
 
 - `spamtroll_send_author_ip` now defaults to true, so scans send the author's IP
-  address to the Spamtroll API. The current request IP is preferred, with the
-  author's last known IP as fallback; blank values and API, import and system-user
-  addresses are omitted. Existing installations keep any already saved value,
-  including `false`; set `spamtroll_send_author_ip` to false to opt out. README
-  and the setting description explain what is sent and how to disable it.
+  address to the Spamtroll API. Forums that never saved this setting will start
+  sending author IP after upgrading — check your privacy notice or set
+  `spamtroll_send_author_ip` to false to opt out; already saved values, including
+  `false`, are kept. Only the current request IP from the post request is sent;
+  requests without one (for example email replies or MCP) and API, import,
+  system and impersonated requests omit the IP. Blank values are never sent.
+  README and the setting description explain what is sent and how to disable it.
 
 ### Security
 

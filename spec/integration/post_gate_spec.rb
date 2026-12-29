@@ -140,22 +140,22 @@ RSpec.describe "Spamtroll public post moderation" do
     expect(a_request(:post, endpoint)).not_to have_been_made
   end
 
-  it "sends public content, source and the author's IP by default" do
+  it "sends public content, source and the current request IP by default" do
     expect(SiteSetting.spamtroll_send_author_ip).to eq(true)
     user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
       JSON.parse(req.body) == {
         "content" => raw,
         "source" => "comment",
-        "ip_address" => "198.51.100.7",
+        "ip_address" => "203.0.113.9",
       }
     end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
                   headers: { "Content-Type" => "application/json" })
-    perform
+    perform(user, args.merge(ip_address: "203.0.113.9"))
     expect(request).to have_been_requested.once
   end
 
-  it "prefers the current request IP over the author's last known IP" do
+  it "sends the current request IP from manager args rather than the stored user IP" do
     user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
       JSON.parse(req.body)["ip_address"] == "203.0.113.9"
@@ -165,8 +165,19 @@ RSpec.describe "Spamtroll public post moderation" do
     expect(request).to have_been_requested.once
   end
 
+  it "omits the IP for email-in posts instead of falling back to the stored user IP" do
+    user.update!(ip_address: "198.51.100.7")
+    request = stub_request(:post, endpoint).with do |req|
+      data = JSON.parse(req.body)
+      data["content"] == raw && !data.key?("ip_address")
+    end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
+                  headers: { "Content-Type" => "application/json" })
+    perform(user, args.merge(via_email: true))
+    expect(request).to have_been_requested.once
+  end
+
   it "omits the IP field instead of sending an empty string" do
-    user.update!(ip_address: nil)
+    user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
       data = JSON.parse(req.body)
       data["content"] == raw && !data.key?("ip_address")
@@ -187,12 +198,16 @@ RSpec.describe "Spamtroll public post moderation" do
     expect(request).to have_been_requested.once
   end
 
-  it "does not send an IP for imports or the system user" do
+  it "does not send an IP for imports, the system user or admin impersonation" do
     user.update!(ip_address: "198.51.100.7")
     imported = NewPostManager.new(user, args.merge(import_mode: true, ip_address: "203.0.113.9"))
     expect(DiscourseSpamtroll::PostGate.author_ip(imported)).to be_nil
     system = NewPostManager.new(Discourse.system_user, args.merge(ip_address: "203.0.113.9"))
     expect(DiscourseSpamtroll::PostGate.author_ip(system)).to be_nil
+    impersonated = Fabricate(:user, trust_level: 0)
+    impersonated.is_impersonating = true
+    impersonation = NewPostManager.new(impersonated, args.merge(ip_address: "203.0.113.9"))
+    expect(DiscourseSpamtroll::PostGate.author_ip(impersonation)).to be_nil
   end
 
   it "omits author IP when the setting is disabled" do
@@ -219,10 +234,10 @@ RSpec.describe "Spamtroll public post moderation" do
     user.update!(ip_address: "198.51.100.7")
     request = stub_request(:post, endpoint).with do |req|
       data = JSON.parse(req.body)
-      data["email"] == user.email && data["ip_address"] == "198.51.100.7"
+      data["email"] == user.email && !data.key?("ip_address")
     end.to_return(body: { success: true, data: { status: "safe", spam_score: 1 } }.to_json,
                   headers: { "Content-Type" => "application/json" })
-    perform
+    perform(user, args.merge(via_email: true))
     expect(request).to have_been_requested.once
   end
 

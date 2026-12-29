@@ -64,23 +64,24 @@ module DiscourseSpamtroll
     end
 
     # PostsController#create_params puts the current request IP into the
-    # NewPostManager args. If it is absent, fall back to the author's last
-    # known IP, but only for requests attributable to the author: imports,
-    # API calls (marked by PostsController with first_post_checks/advance_draft
-    # false) and the system user can carry a server or another user's address.
-    # Blank addresses are never sent.
+    # NewPostManager args. Only that address is sent; requests without one
+    # (email replies, MCP, other internal paths) omit the field instead of
+    # falling back to a stored address. Imports, API calls (marked by
+    # PostsController with first_post_checks/advance_draft false), the system
+    # user and admin impersonation (User#is_impersonating is set by
+    # UserAuthToken#impersonated_user) can carry a server or another user's
+    # address, so they omit it too. Blank addresses are never sent.
     def self.author_ip(manager)
       args = manager.args
       return if args[:import_mode] || api_request?(args)
 
       user = manager.user
-      return if user.nil? || user.is_system_user?
+      return if user.nil? || user.is_system_user? || user.is_impersonating
 
-      [args[:ip_address], user.ip_address].each do |candidate|
-        address = candidate.to_s.strip
-        return address unless address.empty?
-      end
-      nil
+      address = args[:ip_address].to_s.strip
+      return nil if address.empty?
+
+      address
     end
 
     def self.api_request?(args)
