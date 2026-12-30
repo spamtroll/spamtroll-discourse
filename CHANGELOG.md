@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-30
+
 ### Changed
 
 - `spamtroll_send_author_ip` now defaults to true, so scans send the author's IP
